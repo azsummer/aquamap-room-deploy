@@ -1,6 +1,6 @@
 # aquamap-room-deploy
 
-[《逃离塔科夫》地图助手 Aquamap](https://github.com/Watermiao1/Aquamap) 的**「房间联机」服务端**一键部署脚本。
+[《逃离塔科夫》地图助手 Aquamap](https://github.com/Watermiao1/Aquamap) 的「**房间联机**」服务端一键部署脚本。
 
 服务端本体极轻量：**单进程 Node + 只有 `ws` 一个依赖、纯内存、无数据库、无账号**。
 实测空载 **内存 58MB**，1 核 1G 的机器挂几百人没问题。
@@ -11,22 +11,22 @@
 
 ## 一键安装
 
-**三种方式都支持**——脚本会自动把 stdin 重绑到 `/dev/tty`，所以管道执行时交互向导照样能读键盘（真的没有终端时——cron/CI——会自动退化成非交互模式）：
+**两种方式都支持**——脚本会自动把 stdin 重绑到 `/dev/tty`，所以管道执行时交互向导照样能读键盘（真的没有终端时——cron/CI——会自动退化成非交互模式）：
+
+**方式 1 · curl**
 
 ```bash
-# 方式 1：curl 管道
 curl -fsSL https://raw.githubusercontent.com/azsummer/aquamap-room-deploy/main/install.sh | sudo bash
-
-# 方式 2：wget 管道（机器上只有 wget 也行，脚本内部下载也兼容 wget）
-wget -qO- https://raw.githubusercontent.com/azsummer/aquamap-room-deploy/main/install.sh | sudo bash
-
-# 方式 3：先落盘再跑（最稳，便于自己看一遍脚本）
-curl -fsSL -o /tmp/aq-install.sh https://raw.githubusercontent.com/azsummer/aquamap-room-deploy/main/install.sh && sudo bash /tmp/aq-install.sh
-# 或
-wget -O /tmp/aq-install.sh https://raw.githubusercontent.com/azsummer/aquamap-room-deploy/main/install.sh && sudo bash /tmp/aq-install.sh
 ```
 
-> 走 `sudo bash`（而不是 `| bash` 之后再想办法提权）——脚本需要 root 权限改 systemd。
+**方式 2 · wget**
+
+```bash
+wget -qO- https://raw.githubusercontent.com/azsummer/aquamap-room-deploy/main/install.sh | sudo bash
+```
+
+> 用 `sudo bash` 而不是 `| bash` 之后再提权——脚本需要 root 才能写 systemd。
+> 脚本内部的下载逻辑已兼容 curl/wget 二选一，机器上只有 wget 也能装完。
 
 向导会问你：**端口**、**单房间人数上限**、**单 IP 连接上限**、**房间空置保留秒数**、**是否标注落盘**、**安装目录**，确认后自动完成：
 
