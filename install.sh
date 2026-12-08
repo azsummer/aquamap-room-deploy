@@ -72,9 +72,28 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# ---------- 允许 curl|bash / wget -O - | bash ----------
+# 管道执行时 bash 的 stdin 是管道（不是终端），交互向导的 read 会读到脚本内容或 EOF。
+# 有 /dev/tty 就把它重绑成 stdin；真的没有终端（cron / CI）则自动退化为非交互模式。
+if [ ! -t 0 ]; then
+  if exec 3</dev/tty 2>/dev/null; then
+    exec <&3 3<&-
+  else
+    NON_INTERACTIVE=1
+  fi
+fi
+
 # ---------- 前置检查 ----------
 [ "$(id -u)" -eq 0 ] || die "请用 root 运行（sudo bash install.sh）"
-command -v curl >/dev/null || die "缺少 curl，请先安装：apt install -y curl"
+if command -v curl >/dev/null 2>&1; then
+  fetch() { curl -fsSL -m "${2:-180}" "$1" -o "$3"; }
+  probe() { curl -fsS -m "${2:-8}" "$1"; }
+elif command -v wget >/dev/null 2>&1; then
+  fetch() { wget -q --timeout="${2:-180}" -O "$3" "$1"; }
+  probe() { wget -q --timeout="${2:-8}" -O - "$1"; }
+else
+  die "缺少 curl 或 wget，请先安装其一：apt install -y curl"
+fi
 
 OS=$(uname -s)
 [ "$OS" = "Linux" ] || die "本脚本只支持 Linux（当前：$OS）"
@@ -150,7 +169,7 @@ if [ "$need_node" -eq 1 ]; then
     "https://npmmirror.com/mirrors/node/v${NODE_VERSION}" \
     "https://nodejs.org/dist/v${NODE_VERSION}"; do
     info "  尝试 $base"
-    if curl -fsSL -m 240 "$base/$tarball" -o "$tmp/node.tar.xz"; then got=1; break; fi
+    if fetch "$base/$tarball" 240 "$tmp/node.tar.xz"; then got=1; break; fi
   done
   [ "$got" -eq 1 ] || die "Node 下载失败，请手动安装 Node >=20 后重跑"
   mkdir -p "$(dirname "$NODE_PREFIX")"
@@ -181,7 +200,7 @@ else
     "https://ghfast.top/https://github.com/${REPO}/archive/refs/heads/main.tar.gz" \
     "https://gh-proxy.com/https://github.com/${REPO}/archive/refs/heads/main.tar.gz"; do
     info "  尝试 $url"
-    if curl -fsSL -m 180 "$url" -o "$tmp/repo.tar.gz"; then got=1; break; fi
+    if fetch "$url" 180 "$tmp/repo.tar.gz"; then got=1; break; fi
   done
   [ "$got" -eq 1 ] || die "服务端代码下载失败（网络受限？）可先 git clone 本仓库再运行 bash install.sh"
   tar xzf "$tmp/repo.tar.gz" -C "$tmp"
@@ -250,7 +269,7 @@ info "健康检查…"
 healthy=0
 for i in $(seq 1 20); do
   sleep 1
-  if body=$(curl -fsS -m 5 "http://127.0.0.1:${PORT}/healthz" 2>/dev/null); then
+  if body=$(probe "http://127.0.0.1:${PORT}/healthz" 5 2>/dev/null); then
     healthy=1; break
   fi
 done
@@ -261,7 +280,7 @@ else
 fi
 
 # ---------- 6. 打印客户端填法 ----------
-PUBIP=$(curl -fsS -m 8 https://ipinfo.io/ip 2>/dev/null || curl -fsS -m 8 https://api.ipify.org 2>/dev/null || echo "<你的公网IP>")
+PUBIP=$(probe https://ipinfo.io/ip 8 2>/dev/null || probe https://api.ipify.org 8 2>/dev/null || echo "<你的公网IP>")
 echo
 printf '%s════════ 安装完成 ════════%s\n' "$G" "$N"
 echo "服务名   : $SERVICE_NAME（已开机自启）"
